@@ -85,19 +85,14 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-  <script src="js/supabase-config.js?v=2"></script>
-  <script src="js/auth.js?v=2"></script>
+  <script src="js/supabase-config.js?v=3"></script>
+  <script src="js/auth.js?v=3"></script>
   <script>
     // Si ya hay sesión, ir directo al dashboard
-    if (isLoggedIn()) location.href = 'dashboard.html';
+    db.auth.getSession().then(({ data: { session } }) => {
+      if (session && isLoggedIn()) location.href = 'dashboard.html';
+    });
 
-    // Verificar si existen admins
-    (async () => {
-      const { data } = await db.from('admins').select('id').limit(1);
-      if (!data || data.length === 0) {
-        document.getElementById('setupBanner').classList.remove('hidden');
-      }
-    })();
 
     // ── Login ─────────────────────────────────────────────────────────────────
     document.getElementById('loginForm').addEventListener('submit', async e => {

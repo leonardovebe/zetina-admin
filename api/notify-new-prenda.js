@@ -2,12 +2,32 @@ export const config = {
   api: { bodyParser: { sizeLimit: '1mb' } },
 };
 
+// Solo admins con sesión de Supabase pueden usar este endpoint.
+async function verificarAdmin(req) {
+  const h = req.headers.authorization || '';
+  const token = h.startsWith('Bearer ') ? h.slice(7) : '';
+  if (!token) return null;
+  const url = process.env.SUPABASE_URL || 'https://pxngdrkysnizzplmrdxg.supabase.co';
+  const key = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4bmdkcmt5c25penpwbG1yZHhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0NDEyMDIsImV4cCI6MjA5NTAxNzIwMn0.7MsAt9Vrw_ZIsWfnPnOAzkOkxCKJfmAd5jLlNETU93I';
+  try {
+    const u = await fetch(`${url}/auth/v1/user`, { headers: { apikey: key, Authorization: `Bearer ${token}` } });
+    if (!u.ok) return null;
+    const user = await u.json();
+    const a = await fetch(`${url}/rest/v1/admins?select=id&user_id=eq.${encodeURIComponent(user.id)}`, { headers: { apikey: key, Authorization: `Bearer ${token}` } });
+    const filas = a.ok ? await a.json() : [];
+    return filas.length ? token : null;
+  } catch { return null; }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' });
+  const tokenAdmin = await verificarAdmin(req);
+  if (!tokenAdmin) return res.status(401).json({ error: 'No autorizado. Inicia sesión como admin.' });
+
 
   const apiKey = process.env.ONESIGNAL_REST_API_KEY;
   if (!apiKey) {

@@ -7,10 +7,10 @@ const SUPABASE_URL  = process.env.SUPABASE_URL  || 'https://pxngdrkysnizzplmrdxg
 const SUPABASE_ANON = process.env.SUPABASE_ANON_KEY ||
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4bmdkcmt5c25penpwbG1yZHhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0NDEyMDIsImV4cCI6MjA5NTAxNzIwMn0.7MsAt9Vrw_ZIsWfnPnOAzkOkxCKJfmAd5jLlNETU93I';
 
-async function sb(path) {
+async function sb(path, token) {
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-      headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}` },
+      headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${token || SUPABASE_ANON}` },
     });
     if (!res.ok) {
       console.error('[chat-financiero] supabase error', path, res.status);
@@ -26,7 +26,7 @@ async function sb(path) {
 const MXN = n => '$' + Math.round(+n || 0).toLocaleString('es-MX');
 const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 
-async function construirContexto() {
+async function construirContexto(token) {
   const now       = new Date();
   const mesActual = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const mesDe     = s => (s || '').toString().slice(0, 7);
@@ -35,19 +35,19 @@ async function construirContexto() {
     vendedoras, prendas, ventas, abonos, pedidos, detalles,
     devoluciones, gastos, clientes, invVis, prestamos, stats, interacciones,
   ] = await Promise.all([
-    sb('vendedoras?select=id,nombre,credito,slug'),
-    sb('prendas?select=id,numero,nombre,marca,categoria,precio_costo,precio_vendedora,precio_min,precio_max,disponible,baja,fecha_adquisicion,fecha_baja,motivo_baja'),
-    sb('ventas?select=id,vendedora_id,cliente_id,prenda_id,monto,fecha,estado,nombre_prenda,marca'),
-    sb('abonos?select=id,vendedora_id,cliente_id,monto,fecha'),
-    sb('pedidos?select=id,vendedora_id,estado,created_at,credito_aplicado'),
-    sb('detalle_pedidos?select=id,pedido_id,prenda_id,precio'),
-    sb('devoluciones?select=id,vendedora_id,prenda_id,estado,motivo,created_at,prendas(precio_vendedora,nombre)'),
-    sb('gastos?select=id,categoria,subcategoria,monto,fecha'),
-    sb('clientes?select=id,vendedora_id,nombre,talla_ropa,talla_pantalon'),
-    sb('inventario_vendedoras?select=id,vendedora_id,prenda_id,estado,fecha_entrega'),
-    sb('prestamos?select=id,vendedora_id,prenda_id,clienta_id,estado,fecha_devolucion'),
-    sb('visionaria_stats?select=vendedora_id,puntos_historicos,puntos_temporada,matches_historicos,matches_temporada'),
-    sb('interacciones_clienta?select=id,vendedora_id,clienta_id,prenda_id,resultado,fecha'),
+    sb('vendedoras?select=id,nombre,credito,slug', token),
+    sb('prendas?select=id,numero,nombre,marca,categoria,precio_costo,precio_vendedora,precio_min,precio_max,disponible,baja,fecha_adquisicion,fecha_baja,motivo_baja', token),
+    sb('ventas?select=id,vendedora_id,cliente_id,prenda_id,monto,fecha,estado,nombre_prenda,marca', token),
+    sb('abonos?select=id,vendedora_id,cliente_id,monto,fecha', token),
+    sb('pedidos?select=id,vendedora_id,estado,created_at,credito_aplicado', token),
+    sb('detalle_pedidos?select=id,pedido_id,prenda_id,precio', token),
+    sb('devoluciones?select=id,vendedora_id,prenda_id,estado,motivo,created_at,prendas(precio_vendedora,nombre)', token),
+    sb('gastos?select=id,categoria,subcategoria,monto,fecha', token),
+    sb('clientes?select=id,vendedora_id,nombre,talla_ropa,talla_pantalon', token),
+    sb('inventario_vendedoras?select=id,vendedora_id,prenda_id,estado,fecha_entrega', token),
+    sb('prestamos?select=id,vendedora_id,prenda_id,clienta_id,estado,fecha_devolucion', token),
+    sb('visionaria_stats?select=vendedora_id,puntos_historicos,puntos_temporada,matches_historicos,matches_temporada', token),
+    sb('interacciones_clienta?select=id,vendedora_id,clienta_id,prenda_id,resultado,fecha', token),
   ]);
 
   const nombreVis  = Object.fromEntries(vendedoras.map(v => [v.id, v.nombre || 'Sin nombre']));
@@ -287,12 +287,32 @@ async function construirContexto() {
   return L.join('\n');
 }
 
+// Solo admins con sesión de Supabase pueden usar este endpoint.
+async function verificarAdmin(req) {
+  const h = req.headers.authorization || '';
+  const token = h.startsWith('Bearer ') ? h.slice(7) : '';
+  if (!token) return null;
+  const url = process.env.SUPABASE_URL || 'https://pxngdrkysnizzplmrdxg.supabase.co';
+  const key = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4bmdkcmt5c25penpwbG1yZHhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0NDEyMDIsImV4cCI6MjA5NTAxNzIwMn0.7MsAt9Vrw_ZIsWfnPnOAzkOkxCKJfmAd5jLlNETU93I';
+  try {
+    const u = await fetch(`${url}/auth/v1/user`, { headers: { apikey: key, Authorization: `Bearer ${token}` } });
+    if (!u.ok) return null;
+    const user = await u.json();
+    const a = await fetch(`${url}/rest/v1/admins?select=id&user_id=eq.${encodeURIComponent(user.id)}`, { headers: { apikey: key, Authorization: `Bearer ${token}` } });
+    const filas = a.ok ? await a.json() : [];
+    return filas.length ? token : null;
+  } catch { return null; }
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' });
+  const tokenAdmin = await verificarAdmin(req);
+  if (!tokenAdmin) return res.status(401).json({ error: 'No autorizado. Inicia sesión como admin.' });
+
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
@@ -309,7 +329,7 @@ module.exports = async function handler(req, res) {
 
   let datosContexto = '';
   try {
-    datosContexto = await construirContexto();
+    datosContexto = await construirContexto(tokenAdmin);
   } catch (err) {
     console.error('[chat-financiero] error construyendo contexto:', err.message);
     datosContexto = '(No se pudieron cargar los datos del negocio en este momento.)';

@@ -10,16 +10,15 @@ async function hashPassword(password) {
 
 // ── Supabase admin auth (usado por index.html) ────────────────────────────────
 async function login(username, password) {
-  const hash = await hashPassword(password);
+  const user = await iniciarSesionZetina(username.trim().toLowerCase(), password);
   const { data, error } = await db
     .from('admins')
     .select('id, username, nombre')
-    .eq('username', username.trim().toLowerCase())
-    .eq('password_hash', hash)
+    .eq('user_id', user.id)
     .maybeSingle();
 
   if (error) throw new Error('Error de conexión. Intenta de nuevo.');
-  if (!data)  throw new Error('Usuario o contraseña incorrectos.');
+  if (!data) { await db.auth.signOut(); throw new Error('Usuario o contraseña incorrectos.'); }
 
   sessionStorage.setItem('zetina_admin', JSON.stringify({
     id: data.id, username: data.username, nombre: data.nombre
@@ -29,6 +28,18 @@ async function login(username, password) {
 
 function logout() {
   sessionStorage.removeItem('zetina_admin');
+  db.auth.signOut().catch(() => {});
+}
+
+// El dashboard necesita una sesión real de Supabase (además del PIN)
+async function requireSupabaseSession() {
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) {
+    sessionStorage.removeItem('zetina_admin');
+    location.href = 'index.html';
+    throw new Error('Sin sesión de Supabase');
+  }
+  return session;
 }
 
 function getSession() {

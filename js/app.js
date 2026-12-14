@@ -828,7 +828,7 @@ async function handleGenerarIA() {
 
     const res = await fetch('/api/generar-descripcion', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ images, contexto, criterios, recientes }),
     });
 
@@ -1712,7 +1712,7 @@ async function handleEditGenerarIA() {
 
     const res = await fetch('/api/generar-descripcion', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ images, contexto, criterios, recientes }),
     });
     if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || `Error ${res.status}`); }
@@ -2880,7 +2880,7 @@ async function _chatBienvenida() {
   try {
     const res = await fetch('/api/chat-financiero', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ messages: [], contexto: {} }),
     });
     const data = await res.json();
@@ -2909,7 +2909,7 @@ async function _chatEnviar(texto) {
   try {
     const res = await fetch('/api/chat-financiero', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ messages: _chatHistory, contexto: {} }),
     });
     const data = await res.json();
@@ -4378,8 +4378,9 @@ document.addEventListener('input', function(e) {
   }
 });
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   checkAuth();
+  await requireSupabaseSession();
   initPedidosRealtime();
   initRealtimeAutoRefresh();
 
