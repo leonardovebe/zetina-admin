@@ -36,7 +36,7 @@ async function construirContexto(token) {
     devoluciones, gastos, clientes, invVis, prestamos, stats, interacciones,
   ] = await Promise.all([
     sb('vendedoras?select=id,nombre,credito,slug', token),
-    sb('prendas?select=id,numero,nombre,marca,categoria,precio_costo,precio_vendedora,precio_min,precio_max,disponible,baja,fecha_adquisicion,fecha_baja,motivo_baja', token),
+    sb('prendas_admin?select=id,numero,nombre,marca,categoria,precio_costo,precio_vendedora,precio_min,precio_max,disponible,baja,fecha_adquisicion,fecha_baja,motivo_baja', token),
     sb('ventas?select=id,vendedora_id,cliente_id,prenda_id,monto,fecha,estado,nombre_prenda,marca', token),
     sb('abonos?select=id,vendedora_id,cliente_id,monto,fecha', token),
     sb('pedidos?select=id,vendedora_id,estado,created_at,credito_aplicado', token),

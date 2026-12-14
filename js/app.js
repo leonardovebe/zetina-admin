@@ -949,7 +949,7 @@ async function handlePrendaSubmit(e) {
       criterios:         _leerCriterios('fCriterios'),
     };
 
-    const { data: prenda, error } = await db.from('prendas').insert(prendaData).select().single();
+    const { data: prenda, error } = await db.from('prendas').insert(prendaData).select('id, numero, nombre').single();
     if (error) throw error;
 
     let uploadErrors = 0;
@@ -1137,7 +1137,7 @@ async function loadInventario() {
   listEl.innerHTML = '<div class="table-loading">Cargando…</div>';
 
   try {
-    let q = db.from('prendas')
+    let q = db.from('prendas_admin')
       .select('id, numero, nombre, marca, categoria, talla_etiqueta, talla_real, medida_1_nombre, medida_1_valor, medida_2_nombre, medida_2_valor, precio_costo, precio_vendedora, precio_min, precio_max, disponible, baja, motivo_baja, fecha_baja, emoji, fecha_adquisicion, descripcion, fotos_prendas(url, orden)')
       .order('created_at', { ascending: false });
 
@@ -1330,10 +1330,10 @@ async function abrirEditarPrenda(id) {
   const fullSel = 'id, nombre, marca, color, categoria, departamento, numero, emoji, gradiente, talla_etiqueta, talla_real, medida_1_nombre, medida_1_valor, medida_2_nombre, medida_2_valor, medida_3_nombre, medida_3_valor, precio_costo, precio_vendedora, precio_min, precio_max, disponible, baja, vendedora_id, descripcion, descripcion_publica, criterios, observaciones, fotos_prendas(id, url, orden)';
   const safeSel = 'id, nombre, marca, color, emoji, gradiente, talla_etiqueta, talla_real, precio_costo, precio_vendedora, precio_min, precio_max, disponible, baja, vendedora_id, descripcion, observaciones, fotos_prendas(id, url, orden)';
 
-  let { data, error } = await db.from('prendas').select(fullSel).eq('id', id).single();
+  let { data, error } = await db.from('prendas_admin').select(fullSel).eq('id', id).single();
   if (error && error.message.includes('does not exist')) {
     hasExtras = false;
-    const res = await db.from('prendas').select(safeSel).eq('id', id).single();
+    const res = await db.from('prendas_admin').select(safeSel).eq('id', id).single();
     if (res.error) { showToast(res.error.message, 'error'); return; }
     p = { ...res.data, numero: null, categoria: null };
   } else if (error) {
@@ -2415,7 +2415,7 @@ async function renderDetalleVisionaria(vendedoraId) {
       db.from('vendedoras').select('id, nombre, nivel, telefono, email, credito, foto_url, created_at').eq('id', vendedoraId).single(),
       db.from('visionaria_stats').select('*').eq('vendedora_id', vendedoraId).maybeSingle(),
       db.from('ventas').select('monto, fecha, created_at, prendas(nombre, descripcion_publica)').eq('vendedora_id', vendedoraId).gte('fecha', primerDiaMes).order('fecha', { ascending: false }),
-      db.from('inventario_vendedoras').select('estado, prendas(id, nombre, numero, precio_costo, fotos_prendas(url, orden))').eq('vendedora_id', vendedoraId),
+      db.from('inventario_vendedoras').select('estado, prendas:prendas_admin(id, nombre, numero, precio_costo, fotos_prendas(url, orden))').eq('vendedora_id', vendedoraId),
       db.from('clientes').select('id, nombre, telefono').eq('vendedora_id', vendedoraId).order('nombre'),
       db.from('ventas').select('cliente_id, monto').eq('vendedora_id', vendedoraId),
     ]);
@@ -2940,13 +2940,13 @@ async function renderFinanciero() {
 
   try {
     const [detallesR, pedidosR, vendedorasR, clientesR, prendasR, gastosR, bajasR, rotacionR] = await Promise.all([
-      db.from('detalle_pedidos').select('precio, pedidos(id, estado, fecha, created_at, vendedora_id, vendedoras(nombre)), prendas(precio_costo, numero, marca, fecha_adquisicion)'),
+      db.from('detalle_pedidos').select('precio, pedidos(id, estado, fecha, created_at, vendedora_id, vendedoras(nombre)), prendas:prendas_admin(precio_costo, numero, marca, fecha_adquisicion)'),
       db.from('pedidos').select('estado, created_at'),
       db.from('vendedoras').select('id, nombre, credito, nivel'),
       db.from('clientes').select('id, vendedora_id'),
       db.from('prendas').select('disponible, baja'),
       db.from('gastos').select('monto, mes, anio, categoria'),
-      db.from('prendas').select('precio_costo, fecha_baja').eq('baja', true).not('fecha_baja', 'is', null),
+      db.from('prendas_admin').select('precio_costo, fecha_baja').eq('baja', true).not('fecha_baja', 'is', null),
       db.from('ventas').select('fecha, prendas(numero, fecha_adquisicion)').not('fecha', 'is', null),
     ]);
 
@@ -3283,7 +3283,7 @@ async function renderResultados() {
 
   try {
     const [ventasR, gastosR, vendedorasR, abonosR, clientesR] = await Promise.all([
-      db.from('ventas').select('monto, fecha, vendedora_id, cliente_id, nombre_prenda, prendas(precio_costo, categoria, marca, numero)'),
+      db.from('ventas').select('monto, fecha, vendedora_id, cliente_id, nombre_prenda, prendas:prendas_admin(precio_costo, categoria, marca, numero)'),
       db.from('gastos').select('monto, categoria, fecha, mes, anio'),
       db.from('vendedoras').select('id, nombre'),
       db.from('abonos').select('vendedora_id, monto, fecha'),
@@ -3620,7 +3620,7 @@ async function loadDevoluciones() {
 
   try {
     let q = db.from('devoluciones')
-      .select('*, vendedoras(id, nombre, telefono), prendas(id, numero, nombre, precio_costo, precio_vendedora)')
+      .select('*, vendedoras(id, nombre, telefono), prendas:prendas_admin(id, numero, nombre, precio_costo, precio_vendedora)')
       .order('created_at', { ascending: false });
 
     if (_devFiltro !== 'todas') q = q.eq('estado', _devFiltro);
@@ -4207,7 +4207,7 @@ function _bindCatListActions() {
       btn.disabled = true;
       const { count, error: cntErr } = await db
         .from('prendas')
-        .select('*', { count: 'exact', head: true })
+        .select('id', { count: 'exact', head: true })
         .eq('categoria', nombre);
       btn.disabled = false;
 
